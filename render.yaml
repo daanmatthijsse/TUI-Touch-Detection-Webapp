@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: tui-touch-detection
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: CONTROL_TOKEN
+        generateValue: true
