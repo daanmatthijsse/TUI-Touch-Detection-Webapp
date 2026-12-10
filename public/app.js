@@ -24,7 +24,11 @@
     ? "Deze browser leest de fysieke touchscreencontacten."
     : "Alleen meekijken. Touchdata komt van de verbonden Raspberry Pi.";
 
-  if (role === "controller") tokenModal.classList.remove("hidden");
+  if (role === "controller") {
+    tokenModal.classList.remove("hidden");
+    document.getElementById("emptyHint").textContent =
+      "Tik op dit grote vlak. Je moet direct een stip en een teller zien, ook als de serververbinding hapert.";
+  }
 
   function setConnection(ok, text) {
     connection.className = "status-pill " + (ok ? "online" : "offline");
@@ -69,7 +73,11 @@
     ws.addEventListener("close", () => {
       connected = false;
       setConnection(false, "Offline");
-      if (role === "controller") tokenModal.classList.remove("hidden");
+      if (role === "controller") {
+    tokenModal.classList.remove("hidden");
+    document.getElementById("emptyHint").textContent =
+      "Tik op dit grote vlak. Je moet direct een stip en een teller zien, ook als de serververbinding hapert.";
+  }
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => {
         if (role === "viewer") connect();
@@ -111,12 +119,13 @@
       e.preventDefault();
       try { stage.setPointerCapture(e.pointerId); } catch {}
       updatePointer(e);
+      render();
     });
     stage.addEventListener("pointermove", e => {
-      if (activePointers.has(e.pointerId)) { e.preventDefault(); updatePointer(e); }
+      if (activePointers.has(e.pointerId)) { e.preventDefault(); updatePointer(e); render(); }
     });
     const endPointer = e => {
-      if (activePointers.delete(e.pointerId)) sendTouchFrame();
+      if (activePointers.delete(e.pointerId)) { sendTouchFrame(); render(); }
     };
     stage.addEventListener("pointerup", endPointer);
     stage.addEventListener("pointercancel", endPointer);
@@ -184,7 +193,18 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, rect.width, rect.height);
 
-    const points = latest.points || [];
+    // Controller: render local pointer input immediately so touch can be
+    // diagnosed even before/without a working WebSocket echo.
+    const localPoints = role === "controller"
+      ? [...activePointers.entries()].map(([id, p]) => ({
+          id: String(id),
+          x: Math.max(0, Math.min(1, (p.clientX - rect.left) / rect.width)),
+          y: Math.max(0, Math.min(1, (p.clientY - rect.top) / rect.height))
+        }))
+      : null;
+    const points = role === "controller" ? localPoints : (latest.points || []);
+    const frame = { ...latest, points, width: rect.width, height: rect.height };
+    latest = frame;
     const groups = clusters(points, radius);
     const objects = groups.filter(g => g.length >= 3);
     document.getElementById("contactCount").textContent = points.length;
@@ -197,8 +217,10 @@
     document.getElementById("sourceState").textContent = controllerConnected ? "Raspberry Pi online" : "Wachten op Raspberry Pi";
     document.getElementById("emptyState").classList.toggle("hidden", points.length > 0);
     document.getElementById("footStatus").textContent = points.length
-      ? `${points.length} contactpunt(en) · ${objects.length} geschat object(en)`
-      : (controllerConnected ? "Touchscreen verbonden; geen contactpunten" : "Geen actieve touchdata");
+      ? `${points.length} TOUCHPUNT${points.length === 1 ? "" : "EN"} GEDETECTEERD · ${objects.length} geschat object(en)`
+      : (role === "controller"
+          ? "RAAK HET GROTE TOUCHOPPERVLAK AAN — 0 TOUCHPUNTEN"
+          : (controllerConnected ? "Touchscreen verbonden; geen contactpunten" : "Geen actieve touchdata"));
 
     const showDistances = document.getElementById("showDistances").checked;
     const showPartial = document.getElementById("showPartial").checked;
