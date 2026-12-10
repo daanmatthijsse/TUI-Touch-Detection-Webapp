@@ -52,6 +52,8 @@
         if (role === "controller") {
           tokenModal.classList.add("hidden");
           tokenError.textContent = "";
+          document.getElementById("sourceState").textContent = "Lokale Raspberry Pi-controller actief";
+          document.getElementById("footStatus").textContent = "Controller verbonden — raak het grote touchvlak aan";
           sendTouchFrame();
         }
       } else if (msg.type === "snapshot") {
@@ -214,12 +216,14 @@
     document.getElementById("radiusReadout").textContent = `${radius} px`;
     document.getElementById("lastUpdate").textContent = latest.sentAt ? new Date(latest.sentAt).toLocaleTimeString() : "—";
     document.getElementById("screenSize").textContent = latest.width > 1 ? `${latest.width} × ${latest.height}` : "—";
-    document.getElementById("sourceState").textContent = controllerConnected ? "Raspberry Pi online" : "Wachten op Raspberry Pi";
+    document.getElementById("sourceState").textContent = role === "controller"
+      ? (connected ? "Lokale Raspberry Pi-controller actief" : "Controller verbinden met server")
+      : (controllerConnected ? "Raspberry Pi online" : "Wachten op Raspberry Pi");
     document.getElementById("emptyState").classList.toggle("hidden", points.length > 0);
     document.getElementById("footStatus").textContent = points.length
       ? `${points.length} TOUCHPUNT${points.length === 1 ? "" : "EN"} GEDETECTEERD · ${objects.length} geschat object(en)`
       : (role === "controller"
-          ? "RAAK HET GROTE TOUCHOPPERVLAK AAN — 0 TOUCHPUNTEN"
+          ? (connected ? "RAAK HET GROTE TOUCHOPPERVLAK AAN — 0 TOUCHPUNTEN" : "CONTROLLER NOG NIET VERBONDEN MET SERVER")
           : (controllerConnected ? "Touchscreen verbonden; geen contactpunten" : "Geen actieve touchdata"));
 
     const showDistances = document.getElementById("showDistances").checked;
